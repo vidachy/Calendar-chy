@@ -3,7 +3,7 @@ import {
   formatMonthYear,
   formatWeekRangeLabel,
 } from './calendar/dateUtils';
-import { UI_COPY, tText } from './calendar/i18n';
+import { UI_COPY, getLanguageMeta, tText } from './calendar/i18n';
 import {
   CalendarSymbol,
   IconChevronEnd,
@@ -50,13 +50,15 @@ export default function App() {
   >(null);
 
   const lang = state.language;
+  const langMeta = getLanguageMeta(lang);
   const dir = state.rtlTest ? 'rtl' : 'ltr';
 
-  // Keep <html lang> and <html dir> in sync without losing state
+  // Keep <html lang>, <html dir>, and font script in sync without losing state
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
-  }, [lang, dir]);
+    document.documentElement.dataset.script = langMeta.script;
+  }, [lang, dir, langMeta.script]);
 
   // Keyboard Escape support for drawer and modals
   useEffect(() => {
@@ -115,9 +117,7 @@ export default function App() {
         state={state}
         unreadCount={unreadCount}
         onSetRole={(role) => dispatch({ type: 'SET_ROLE', role })}
-        onToggleLang={() =>
-          dispatch({ type: 'SET_LANGUAGE', language: lang === 'en' ? 'de' : 'en' })
-        }
+        onSetLanguage={(language) => dispatch({ type: 'SET_LANGUAGE', language })}
         onToggleRtl={() => dispatch({ type: 'TOGGLE_RTL' })}
         onOpenNotifications={() => setOpenModal('notifications')}
         onResetDemo={() => {

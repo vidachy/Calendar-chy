@@ -1,7 +1,91 @@
-import { BilingualText, Language } from './types';
+import { EXTRA_SAMPLE_TRANSLATIONS, EXTRA_UI_TRANSLATIONS } from './locales/extra';
+import { BilingualText, Language, LanguageMeta } from './types';
+
+/**
+ * Central language registry. Add future languages here so the selector,
+ * text direction (LTR/RTL), font script, and date formatting update together.
+ */
+export const LANGUAGE_REGISTRY: LanguageMeta[] = [
+  {
+    code: 'en',
+    nativeName: 'English',
+    englishName: 'English',
+    shortCode: 'EN',
+    dir: 'ltr',
+    script: 'latin',
+    intlLocale: 'en-GB',
+  },
+  {
+    code: 'de',
+    nativeName: 'Deutsch',
+    englishName: 'German',
+    shortCode: 'DE',
+    dir: 'ltr',
+    script: 'latin',
+    intlLocale: 'de-AT',
+  },
+  {
+    code: 'fa',
+    nativeName: 'فارسی',
+    englishName: 'Persian',
+    shortCode: 'FA',
+    dir: 'rtl',
+    script: 'arabic',
+    intlLocale: 'fa-IR',
+  },
+  {
+    code: 'ckb',
+    nativeName: 'کوردی سۆرانی',
+    englishName: 'Kurdish (Sorani)',
+    shortCode: 'CKB',
+    dir: 'rtl',
+    script: 'arabic',
+    intlLocale: 'ckb-IQ',
+  },
+  {
+    code: 'kmr',
+    nativeName: 'Kurdî Kurmancî',
+    englishName: 'Kurdish (Kurmanji)',
+    shortCode: 'KMR',
+    dir: 'ltr',
+    script: 'latin',
+    intlLocale: 'ku-TR',
+  },
+  {
+    code: 'ar',
+    nativeName: 'العربية',
+    englishName: 'Arabic',
+    shortCode: 'AR',
+    dir: 'rtl',
+    script: 'arabic',
+    intlLocale: 'ar-EG',
+  },
+];
+
+export function getLanguageMeta(lang: Language): LanguageMeta {
+  return LANGUAGE_REGISTRY.find((l) => l.code === lang) ?? LANGUAGE_REGISTRY[0];
+}
+
+// Fast lookup map from UI_COPY object reference to its string key
+const copyKeyMap = new WeakMap<object, string>();
 
 export function tText(text: BilingualText, lang: Language): string {
-  return lang === 'de' ? text.de : text.en;
+  if (lang === 'en') return text.en;
+  if (lang === 'de') return text.de;
+
+  const inline = text[lang];
+  if (inline) return inline;
+
+  const copyKey = copyKeyMap.get(text);
+  if (copyKey) {
+    const uiMatch = EXTRA_UI_TRANSLATIONS[lang]?.[copyKey];
+    if (uiMatch) return uiMatch;
+  }
+
+  const sampleMatch = EXTRA_SAMPLE_TRANSLATIONS[lang]?.[text.en];
+  if (sampleMatch) return sampleMatch;
+
+  return text.en;
 }
 
 export const UI_COPY = {
@@ -277,4 +361,10 @@ export const UI_COPY = {
   filterLabel: { en: 'Filter', de: 'Filter' },
   dayStripLabel: { en: 'Choose day', de: 'Tag wählen' },
   viewLabel: { en: 'View', de: 'Ansicht' },
+  languageLabel: { en: 'Language', de: 'Sprache' },
 } as const;
+
+// Index UI_COPY entries so tText() resolves external locale packs automatically
+for (const [key, entry] of Object.entries(UI_COPY)) {
+  copyKeyMap.set(entry, key);
+}

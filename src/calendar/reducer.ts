@@ -1,4 +1,5 @@
 import { SIMULATED_TODAY, addDays, addMonths, getStartOfWeek } from './dateUtils';
+import { getLanguageMeta } from './i18n';
 import { createInitialState, PEOPLE } from './seed';
 import {
   CalendarState,
@@ -98,8 +99,10 @@ export function calendarReducer(state: CalendarState, action: CalendarAction): C
         },
       };
 
-    case 'SET_LANGUAGE':
-      return { ...state, language: action.language };
+    case 'SET_LANGUAGE': {
+      const meta = getLanguageMeta(action.language);
+      return { ...state, language: action.language, rtlTest: meta.dir === 'rtl' };
+    }
 
     case 'TOGGLE_RTL':
       return { ...state, rtlTest: !state.rtlTest };

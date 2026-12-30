@@ -82,36 +82,66 @@ export function formatTimeRange(startTime: string, endTime: string): string {
   return `${startTime}–${endTime}`;
 }
 
+const WEEKDAYS_LONG: Record<Language, string[]> = {
+  // Sunday = 0 .. Saturday = 6 (matches Date.getUTCDay())
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  de: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
+  fa: ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'],
+  ckb: ['یەکشەممە', 'دووشەممە', 'سێشەممە', 'چوارشەممە', 'پێنجشەممە', 'هەینی', 'شەممە'],
+  kmr: ['Yekşem', 'Duşem', 'Sêşem', 'Çarşem', 'Pêncşem', 'În', 'Şemî'],
+  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+};
+
+const WEEKDAYS_SHORT: Record<Language, string[]> = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  de: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
+  fa: ['ی', 'د', 'س', 'چ', 'پ', 'ج', 'ش'],
+  ckb: ['یە', 'دو', 'سێ', 'چو', 'پێ', 'هە', 'شە'],
+  kmr: ['Yk', 'Du', 'Sê', 'Ça', 'Pê', 'În', 'Şe'],
+  ar: ['أحد', 'إث', 'ثل', 'أر', 'خم', 'جم', 'سب'],
+};
+
+const MONTHS_LONG: Record<Language, string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  de: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+  fa: ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'],
+  ckb: ['کانوونی دووەم', 'شوبات', 'ئادار', 'نیسان', 'ئایار', 'حوزەیران', 'تەممووز', 'ئاب', 'ئەیلوول', 'تشرینی یەکەم', 'تشرینی دووەم', 'کانوونی یەکەم'],
+  kmr: ['Çile', 'Sibat', 'Adar', 'Nîsan', 'Gulan', 'Hezîran', 'Tîrmeh', 'Tebax', 'Îlon', 'Cotmeh', 'Mijdar', 'Kanûn'],
+  ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+};
+
+const MONTHS_SHORT: Record<Language, string[]> = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  de: ['Jän', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+  fa: ['ژان', 'فور', 'مار', 'آور', 'مه', 'ژوئ', 'ژول', 'اوت', 'سپت', 'اکت', 'نوا', 'دسا'],
+  ckb: ['ک.دو', 'شوب', 'ئاد', 'نیس', 'ئای', 'حوز', 'تەم', 'ئاب', 'ئەی', 'ت.یە', 'ت.دو', 'ک.یە'],
+  kmr: ['Çil', 'Sib', 'Ada', 'Nîs', 'Gul', 'Hez', 'Tîr', 'Teb', 'Îlo', 'Cot', 'Mij', 'Kan'],
+  ar: ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'],
+};
+
 export function formatDateLong(dateStr: string, lang: Language): string {
   const d = parseISODate(dateStr);
-  const locale = lang === 'de' ? 'de-AT' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(d);
+  const wd = WEEKDAYS_LONG[lang][d.getUTCDay()];
+  const day = d.getUTCDate();
+  const month = MONTHS_LONG[lang][d.getUTCMonth()];
+  const year = d.getUTCFullYear();
+  if (lang === 'de') {
+    return `${wd}, ${day}. ${month} ${year}`;
+  }
+  return `${wd} ${day} ${month} ${year}`;
 }
 
 export function formatDateShort(dateStr: string, lang: Language): string {
   const d = parseISODate(dateStr);
-  const locale = lang === 'de' ? 'de-AT' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(d);
+  const wd = WEEKDAYS_SHORT[lang][d.getUTCDay()];
+  const day = d.getUTCDate();
+  const month = MONTHS_SHORT[lang][d.getUTCMonth()];
+  return `${wd} ${day} ${month}`;
 }
 
 export function formatWeekdayShort(dateStr: string, lang: Language): string {
   const d = parseISODate(dateStr);
-  const locale = lang === 'de' ? 'de-AT' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    timeZone: 'UTC',
-  }).format(d);
+  return WEEKDAYS_SHORT[lang][d.getUTCDay()];
 }
 
 export function formatDayNumber(dateStr: string): string {
@@ -120,24 +150,18 @@ export function formatDayNumber(dateStr: string): string {
 
 export function formatMonthYear(dateStr: string, lang: Language): string {
   const d = parseISODate(dateStr);
-  const locale = lang === 'de' ? 'de-AT' : 'en-GB';
-  return new Intl.DateTimeFormat(locale, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(d);
+  return `${MONTHS_LONG[lang][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
 export function formatWeekRangeLabel(weekStartDate: string, lang: Language): string {
   const end = addDays(weekStartDate, 6);
   const d1 = parseISODate(weekStartDate);
   const d2 = parseISODate(end);
-  const locale = lang === 'de' ? 'de-AT' : 'en-GB';
   const sameMonth = d1.getUTCMonth() === d2.getUTCMonth();
-  const day1 = new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: 'UTC' }).format(d1);
-  const month1 = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(d1);
-  const day2 = new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: 'UTC' }).format(d2);
-  const month2 = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(d2);
+  const day1 = d1.getUTCDate();
+  const month1 = MONTHS_SHORT[lang][d1.getUTCMonth()];
+  const day2 = d2.getUTCDate();
+  const month2 = MONTHS_SHORT[lang][d2.getUTCMonth()];
   const year = d2.getUTCFullYear();
   if (sameMonth) {
     return `${day1}–${day2} ${month2} ${year}`;

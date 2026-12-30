@@ -2,7 +2,19 @@ export type RoleId = 'alex' | 'maya' | 'nora' | 'visitor';
 
 export type MemberId = 'alex' | 'maya' | 'nora' | 'tomasz' | 'henrik' | 'berta';
 
-export type Language = 'en' | 'de';
+export type Language = 'en' | 'de' | 'fa' | 'ckb' | 'kmr' | 'ar';
+
+export type TextDirection = 'ltr' | 'rtl';
+
+export interface LanguageMeta {
+  code: Language;
+  nativeName: string;
+  englishName: string;
+  shortCode: string;
+  dir: TextDirection;
+  script: 'latin' | 'arabic';
+  intlLocale: string;
+}
 
 export type CalendarViewMode = 'agenda' | 'week' | 'month';
 
@@ -16,9 +28,18 @@ export type TravelMode = 'together' | 'separately' | 'undecided';
 
 export type VolunteerAssignmentStatus = 'confirmed' | 'pending' | 'declined' | 'uncovered';
 
+/**
+ * Localized text entry. `en` and `de` are required baselines; additional
+ * languages (fa, ckb, kmr, ar, or future locales) can be supplied inline
+ * or via the external translation pack in `src/calendar/locales/`.
+ */
 export interface BilingualText {
   en: string;
   de: string;
+  fa?: string;
+  ckb?: string;
+  kmr?: string;
+  ar?: string;
 }
 
 export interface Person {

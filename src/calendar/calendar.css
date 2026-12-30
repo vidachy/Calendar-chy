@@ -46,6 +46,12 @@
   }
 }
 
+/* Script-aware local font stacks (zero external font requests) */
+[data-script="arabic"] {
+  --mc-font-sans: "Vazirmatn", "Noto Sans Arabic", "Geeza Pro", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --mc-font-serif: "Noto Naskh Arabic", "Geeza Pro", "Vazirmatn", "Segoe UI", Tahoma, Georgia, serif;
+}
+
 .mc-serif {
   font-family: var(--mc-font-serif);
   text-wrap: balance;

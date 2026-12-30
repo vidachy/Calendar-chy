@@ -411,7 +411,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                     </div>
                     <div className="mt-1 text-xs leading-snug" style={{ color: 'var(--mc-ink)' }}>
                       {members.length > 0
-                        ? members.map((id) => PEOPLE[id].shortLabel[lang]).join(', ')
+                        ? members.map((id) => tText(PEOPLE[id].shortLabel, lang)).join(', ')
                         : '—'}
                     </div>
                   </div>
@@ -450,7 +450,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
               {/* RSVP choice */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-                  {tText(UI_COPY.yourResponseLabel, lang)} ({PEOPLE[actingFamilyMember].shortLabel[lang]})
+                  {tText(UI_COPY.yourResponseLabel, lang)} ({tText(PEOPLE[actingFamilyMember].shortLabel, lang)})
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(
@@ -584,7 +584,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
               {!fc.departureNeedsConfirmation && fc.departureConfirmedBy.length > 0 && (
                 <div className="text-xs" style={{ color: 'var(--mc-teal)' }}>
                   {tText(UI_COPY.departureConfirmedStatus, lang)}:{' '}
-                  {fc.departureConfirmedBy.map((id) => PEOPLE[id].shortLabel[lang]).join(', ')}
+                  {fc.departureConfirmedBy.map((id) => tText(PEOPLE[id].shortLabel, lang)).join(', ')}
                 </div>
               )}
             </div>
@@ -608,7 +608,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                   {tText(UI_COPY.takenBy, lang)}:{' '}
                   {Object.values(fc.rsvps)
                     .filter((r) => r.needsSeat && r.status !== 'cannot')
-                    .map((r) => PEOPLE[r.memberId].shortLabel[lang])
+                    .map((r) => tText(PEOPLE[r.memberId].shortLabel, lang))
                     .join(', ') || '—'}
                 </div>
 
@@ -628,8 +628,8 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                   }}
                 >
                   {activeMemberRsvp.needsSeat
-                    ? `${tText(UI_COPY.releaseSeatBtn, lang)} (${PEOPLE[actingFamilyMember].shortLabel[lang]})`
-                    : `${tText(UI_COPY.claimSeatBtn, lang)} (${PEOPLE[actingFamilyMember].shortLabel[lang]})`}
+                    ? `${tText(UI_COPY.releaseSeatBtn, lang)} (${tText(PEOPLE[actingFamilyMember].shortLabel, lang)})`
+                    : `${tText(UI_COPY.claimSeatBtn, lang)} (${tText(PEOPLE[actingFamilyMember].shortLabel, lang)})`}
                 </button>
               </div>
 

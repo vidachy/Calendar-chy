@@ -1,5 +1,5 @@
 import React from 'react';
-import { UI_COPY, tText } from '../calendar/i18n';
+import { LANGUAGE_REGISTRY, UI_COPY, tText } from '../calendar/i18n';
 import {
   IconBell,
   IconBrandMark,
@@ -7,13 +7,13 @@ import {
   IconReset,
 } from '../calendar/icons';
 import { DEMO_ROLE_IDS, PEOPLE } from '../calendar/seed';
-import { CalendarState, RoleId } from '../calendar/types';
+import { CalendarState, Language, RoleId } from '../calendar/types';
 
 interface TopBarProps {
   state: CalendarState;
   unreadCount: number;
   onSetRole: (role: RoleId) => void;
-  onToggleLang: () => void;
+  onSetLanguage: (lang: Language) => void;
   onToggleRtl: () => void;
   onOpenNotifications: () => void;
   onResetDemo: () => void;
@@ -23,7 +23,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   state,
   unreadCount,
   onSetRole,
-  onToggleLang,
+  onSetLanguage,
   onToggleRtl,
   onOpenNotifications,
   onResetDemo,
@@ -61,16 +61,26 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Right utility actions */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="mc-interactive min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#EFE9DC] whitespace-nowrap shrink-0"
+          <label
+            className="mc-interactive min-h-[44px] px-2 rounded-lg text-xs font-semibold flex items-center gap-1 hover:bg-[#EFE9DC] shrink-0"
             style={{ color: 'var(--mc-ink)' }}
-            aria-label={lang === 'en' ? 'Switch language to German' : 'Sprache auf Englisch wechseln'}
           >
             <IconGlobe size={15} />
-            <span>{lang === 'en' ? 'DE' : 'EN'}</span>
-          </button>
+            <span className="sr-only">{tText(UI_COPY.languageLabel, lang)}</span>
+            <select
+              aria-label={tText(UI_COPY.languageLabel, lang)}
+              value={lang}
+              onChange={(e) => onSetLanguage(e.target.value as Language)}
+              className="bg-transparent text-xs font-semibold outline-none cursor-pointer max-w-[104px] sm:max-w-none min-h-[36px]"
+              style={{ color: 'var(--mc-ink)' }}
+            >
+              {LANGUAGE_REGISTRY.map((entry) => (
+                <option key={entry.code} value={entry.code}>
+                  {entry.nativeName}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <button
             type="button"

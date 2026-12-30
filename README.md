@@ -35,11 +35,16 @@ All life circles live side-by-side in **My calendar** with strict invite-only ac
 - **Colleagues** (`Thu 14 Jan, 12:30–13:30`) — Alex and Tomasz (Berta pending). Hidden from Maya, Nora, and Visitor.
 - **Friends** (`Tue 12 Jan, 18:30–20:30`) — Alex and Nora (Maya pending). Hidden from Visitor; Maya only sees it after accepting in **Sharing & access**.
 
-### 4. Private calendars, invites, notices & bilingual RTL
+### 4. Private calendars, invites, notices & multilingual RTL
 - Use **New private calendar** and **Sharing & access** to create another private calendar, invite a fictional member, accept pending invites, revoke access, or simulate a member leaving.
 - Open **Notices** to inspect unread state, mark items read, toggle **generic notification previews**, adjust reminder settings, and test **quiet hours** by changing the **Demo clock** (for example `23:30`). Urgent changes stay visible during quiet hours while routine reminders are held.
-- Toggle **DE / EN** and **RTL / LTR** at any time; state is preserved across language and direction switches.
+- Switch live between **English** (`en`, LTR), **Deutsch** (`de`, LTR), **فارسی** (`fa`, RTL), **کوردی سۆرانی** (`ckb`, RTL), **Kurdî Kurmancî** (`kmr`, LTR), and **العربية** (`ar`, RTL) from the header language menu. Direction updates automatically and all calendar state is preserved; the **RTL / LTR** button lets you manually override direction for testing.
 - Click **Reset demo** to return to the initial sample data.
+
+### Adding more languages later
+1. Add the new ISO language code to `Language` in `src/calendar/types.ts`.
+2. Add an entry (`code`, `nativeName`, `shortCode`, `dir`, `script`, `intlLocale`) to `LANGUAGE_REGISTRY` in `src/calendar/i18n.ts`.
+3. Add weekday/month arrays in `src/calendar/dateUtils.ts` and a partial translation dictionary in `src/calendar/locales/extra.ts` (any omitted key falls back to English automatically).
 
 ## Limitations
 
