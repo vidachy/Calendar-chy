@@ -15,12 +15,14 @@ import {
   IconLock,
   IconMapPin,
 } from '../calendar/icons';
-import { ASSOCIATION_MEMBER_IDS, FAMILY_MEMBER_IDS, PEOPLE } from '../calendar/seed';
+import { ASSOCIATION_MEMBER_IDS, FAMILY_MEMBER_IDS } from '../calendar/seed';
 import {
+  canEditEvent,
   canSeeFamilyCoordination,
   canSeeVolunteerRoster,
   getOwnerPrivateConflicts,
   getSeatCounts,
+  getVisibleCalendars,
   getVisibleLinksForEvent,
   isCoordinatorRole,
   isEventVisibleToRole,
@@ -56,6 +58,14 @@ interface EventDrawerProps {
   ) => void;
   onAssignVolunteerRole: (eventId: string, role: VolunteerRoleKey, memberId: MemberId) => void;
   onToggleCancelEvent: (eventId: string) => void;
+  onEditEvent: (eventId: string) => void;
+  onDuplicateEvent: (eventId: string) => void;
+  onDeleteEvent: (eventId: string) => void;
+  onMoveEventToCalendar: (eventId: string, targetCalendarId: string) => void;
+  onUpdatePrivateNote: (eventId: string, note: string) => void;
+  onAddPrepTask: (eventId: string, label: string, privateOnly: boolean) => void;
+  onTogglePrepTask: (eventId: string, taskId: string) => void;
+  onDeletePrepTask: (eventId: string, taskId: string) => void;
 }
 
 const ROLE_LABELS: Record<VolunteerRoleKey, BilingualText> = {
@@ -89,15 +99,29 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
   onRespondVolunteerRole,
   onAssignVolunteerRole,
   onToggleCancelEvent,
+  onEditEvent,
+  onDuplicateEvent,
+  onDeleteEvent,
+  onMoveEventToCalendar,
+  onUpdatePrivateNote,
+  onAddPrepTask,
+  onTogglePrepTask,
+  onDeletePrepTask,
 }) => {
   const lang = state.language;
   const event = state.events.find((e) => e.id === state.selectedEventId) ?? null;
+
+  const personName = (id: MemberId) => state.people[id]?.name ?? id;
+  const personShort = (id: MemberId) =>
+    state.people[id] ? tText(state.people[id].shortLabel, lang) : id;
 
   // Quick member switcher strictly inside Family Breakfast coordination
   const defaultFamilyMember: MemberId =
     state.currentRole === 'maya' ? 'maya' : 'alex';
   const [actingFamilyMember, setActingFamilyMember] = useState<MemberId>(defaultFamilyMember);
   const [newBringItem, setNewBringItem] = useState('');
+  const [newTaskLabel, setNewTaskLabel] = useState('');
+  const [newTaskPrivate, setNewTaskPrivate] = useState(false);
   const [assignPick, setAssignPick] = useState<Record<string, MemberId>>({});
 
   useEffect(() => {
@@ -282,7 +306,204 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
               {tText(UI_COPY.bookingOutsideScope, lang)}
             </p>
           )}
+
+          {/* Event Management Actions (Edit, Duplicate, Move, Delete) */}
+          {(() => {
+            const editable = canEditEvent(event, state.currentRole, state.calendars);
+            const moveTargets = getVisibleCalendars(state).filter(
+              (c) => !event.calendarLinks.some((l) => l.calendarId === c.id)
+            );
+            if (!editable) {
+              return (
+                <p className="text-xs pt-2 border-t mc-hairline" style={{ color: 'var(--mc-ink-muted)' }}>
+                  {tText(UI_COPY.noPermissionHint, lang)}
+                </p>
+              );
+            }
+            return (
+              <div className="flex flex-col gap-2 pt-3 border-t mc-hairline">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onEditEvent(event.id)}
+                    className="mc-interactive min-h-[40px] px-3 rounded-lg border mc-hairline text-xs font-semibold hover:bg-[#EFE9DC]"
+                    style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
+                  >
+                    {tText(UI_COPY.editLabel, lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDuplicateEvent(event.id)}
+                    className="mc-interactive min-h-[40px] px-3 rounded-lg border mc-hairline text-xs font-semibold hover:bg-[#EFE9DC]"
+                    style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
+                  >
+                    {tText(UI_COPY.duplicateLabel, lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleCancelEvent(event.id)}
+                    className="mc-interactive min-h-[40px] px-3 rounded-lg border mc-hairline text-xs font-semibold hover:bg-[#EFE9DC]"
+                    style={{
+                      backgroundColor: 'var(--mc-surface)',
+                      color: event.isCancelled ? 'var(--mc-teal)' : 'var(--mc-apricot-ink)',
+                    }}
+                  >
+                    {event.isCancelled
+                      ? tText(UI_COPY.restoreLabel, lang)
+                      : tText(UI_COPY.cancel, lang)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteEvent(event.id)}
+                    className="mc-interactive min-h-[40px] px-3 rounded-lg border text-xs font-semibold hover:bg-[#FDECEC]"
+                    style={{
+                      backgroundColor: 'var(--mc-surface)',
+                      color: 'var(--mc-danger)',
+                      borderColor: 'rgba(155, 44, 44, 0.35)',
+                    }}
+                  >
+                    {tText(UI_COPY.deleteLabel, lang)}
+                  </button>
+                </div>
+
+                {moveTargets.length > 0 && (
+                  <label className="flex items-center gap-2 text-xs">
+                    <span className="shrink-0 font-medium" style={{ color: 'var(--mc-ink-muted)' }}>
+                      {tText(UI_COPY.moveToCalendar, lang)}:
+                    </span>
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        onMoveEventToCalendar(event.id, e.target.value);
+                        e.target.value = '';
+                      }}
+                      className="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-lg border mc-hairline text-xs"
+                      style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
+                    >
+                      <option value="">—</option>
+                      {moveTargets.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {tText(c.name, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            );
+          })()}
         </section>
+
+        {/* Per-role Private Note & Preparation Tasks */}
+        {state.currentRole !== 'visitor' && (
+          <section className="flex flex-col gap-4 pt-4 border-t mc-hairline">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--mc-ink)' }}>
+                <IconLock size={13} />
+                <span>{tText(UI_COPY.myPrivateNoteHeading, lang)}</span>
+              </span>
+              <span className="text-[11px] leading-relaxed" style={{ color: 'var(--mc-ink-muted)' }}>
+                {tText(UI_COPY.myPrivateNoteHint, lang)}
+              </span>
+              <textarea
+                rows={2}
+                value={event.privateNotes?.[state.currentRole] ?? ''}
+                onChange={(e) => onUpdatePrivateNote(event.id, e.target.value)}
+                placeholder={tText(UI_COPY.myPrivateNotePlaceholder, lang)}
+                className="p-2.5 rounded-lg border mc-hairline text-xs leading-relaxed"
+                style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
+              />
+            </label>
+
+            <div className="flex flex-col gap-2">
+              <h4 className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
+                {tText(UI_COPY.prepTasksHeading, lang)}
+              </h4>
+              {(() => {
+                const visibleTasks = (event.preparationTasks ?? []).filter(
+                  (t) => !t.privateOnly || t.ownerId === state.currentRole
+                );
+                return visibleTasks.length > 0 ? (
+                  <ul className="divide-y mc-hairline border-y mc-hairline">
+                    {visibleTasks.map((task) => (
+                      <li key={task.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                        <label className="flex items-start gap-2 cursor-pointer min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={task.done}
+                            onChange={() => onTogglePrepTask(event.id, task.id)}
+                            className="mt-0.5 w-4 h-4 accent-[#00645C] shrink-0"
+                          />
+                          <span className="min-w-0">
+                            <span
+                              className={task.done ? 'line-through opacity-60' : ''}
+                              style={{ color: 'var(--mc-ink)' }}
+                            >
+                              {task.label}
+                            </span>
+                            {task.privateOnly && (
+                              <span className="ms-1.5 text-[11px]" style={{ color: 'var(--mc-ink-muted)' }}>
+                                · {tText(UI_COPY.visibilityPrivate, lang)}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => onDeletePrepTask(event.id, task.id)}
+                          className="mc-interactive min-h-[34px] px-2 rounded text-[11px] font-semibold hover:bg-[#FDECEC]"
+                          style={{ color: 'var(--mc-danger)' }}
+                          aria-label={tText(UI_COPY.deleteLabel, lang)}
+                        >
+                          {tText(UI_COPY.remove, lang)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null;
+              })()}
+
+              <form
+                className="flex flex-col gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newTaskLabel.trim()) return;
+                  onAddPrepTask(event.id, newTaskLabel.trim(), newTaskPrivate);
+                  setNewTaskLabel('');
+                  setNewTaskPrivate(false);
+                }}
+              >
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newTaskLabel}
+                    onChange={(e) => setNewTaskLabel(e.target.value)}
+                    placeholder={tText(UI_COPY.prepTaskPlaceholder, lang)}
+                    className="flex-1 min-w-0 min-h-[40px] px-3 rounded-lg border mc-hairline text-xs"
+                    style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
+                  />
+                  <button
+                    type="submit"
+                    className="mc-interactive min-h-[40px] px-3.5 rounded-lg text-xs font-semibold shrink-0"
+                    style={{ backgroundColor: 'var(--mc-teal)', color: '#FFFDF8' }}
+                  >
+                    {tText(UI_COPY.bringAdd, lang)}
+                  </button>
+                </div>
+                <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={{ color: 'var(--mc-ink-muted)' }}>
+                  <input
+                    type="checkbox"
+                    checked={newTaskPrivate}
+                    onChange={(e) => setNewTaskPrivate(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#00645C]"
+                  />
+                  <span>{tText(UI_COPY.prepTaskPrivateOption, lang)}</span>
+                </label>
+              </form>
+            </div>
+          </section>
+        )}
 
         {/* Single Source of Truth: Linked calendars & separate notes */}
         <section className="flex flex-col gap-3 pt-4 border-t mc-hairline">
@@ -411,7 +632,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                     </div>
                     <div className="mt-1 text-xs leading-snug" style={{ color: 'var(--mc-ink)' }}>
                       {members.length > 0
-                        ? members.map((id) => tText(PEOPLE[id].shortLabel, lang)).join(', ')
+                        ? members.map((id) => personShort(id)).join(', ')
                         : '—'}
                     </div>
                   </div>
@@ -440,7 +661,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                           borderColor: active ? 'var(--mc-ink)' : 'var(--mc-border)',
                         }}
                       >
-                        {PEOPLE[mId].name}
+                        {personName(mId)}
                       </button>
                     );
                   })}
@@ -450,7 +671,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
               {/* RSVP choice */}
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-                  {tText(UI_COPY.yourResponseLabel, lang)} ({tText(PEOPLE[actingFamilyMember].shortLabel, lang)})
+                  {tText(UI_COPY.yourResponseLabel, lang)} ({personShort(actingFamilyMember)})
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(
@@ -584,7 +805,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
               {!fc.departureNeedsConfirmation && fc.departureConfirmedBy.length > 0 && (
                 <div className="text-xs" style={{ color: 'var(--mc-teal)' }}>
                   {tText(UI_COPY.departureConfirmedStatus, lang)}:{' '}
-                  {fc.departureConfirmedBy.map((id) => tText(PEOPLE[id].shortLabel, lang)).join(', ')}
+                  {fc.departureConfirmedBy.map((id) => personShort(id)).join(', ')}
                 </div>
               )}
             </div>
@@ -608,7 +829,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                   {tText(UI_COPY.takenBy, lang)}:{' '}
                   {Object.values(fc.rsvps)
                     .filter((r) => r.needsSeat && r.status !== 'cannot')
-                    .map((r) => tText(PEOPLE[r.memberId].shortLabel, lang))
+                    .map((r) => personShort(r.memberId))
                     .join(', ') || '—'}
                 </div>
 
@@ -628,8 +849,8 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                   }}
                 >
                   {activeMemberRsvp.needsSeat
-                    ? `${tText(UI_COPY.releaseSeatBtn, lang)} (${tText(PEOPLE[actingFamilyMember].shortLabel, lang)})`
-                    : `${tText(UI_COPY.claimSeatBtn, lang)} (${tText(PEOPLE[actingFamilyMember].shortLabel, lang)})`}
+                    ? `${tText(UI_COPY.releaseSeatBtn, lang)} (${personShort(actingFamilyMember)})`
+                    : `${tText(UI_COPY.claimSeatBtn, lang)} (${personShort(actingFamilyMember)})`}
                 </button>
               </div>
 
@@ -661,7 +882,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                         </div>
                         <div className="text-xs" style={{ color: item.claimedBy ? 'var(--mc-teal)' : 'var(--mc-ink-muted)' }}>
                           {item.claimedBy
-                            ? PEOPLE[item.claimedBy].name
+                            ? personName(item.claimedBy)
                             : tText(UI_COPY.bringUnclaimed, lang)}
                         </div>
                       </div>
@@ -771,7 +992,7 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                   {event.volunteerMeta.assignments.map((assignment) => {
                     const isMine = assignment.memberId === state.currentRole;
                     const memberName = assignment.memberId
-                      ? PEOPLE[assignment.memberId]?.name ?? assignment.memberId
+                      ? personName(assignment.memberId)
                       : tText(UI_COPY.statusUncovered, lang);
                     const statusColor =
                       assignment.status === 'confirmed'
@@ -847,9 +1068,16 @@ export const EventDrawer: React.FC<EventDrawerProps> = ({
                               className="min-h-[44px] px-3 rounded-lg border mc-hairline text-xs flex-1 min-w-[160px]"
                               style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
                             >
-                              {ASSOCIATION_MEMBER_IDS.map((mId) => (
+                              {Array.from(
+                                new Set([
+                                  ...ASSOCIATION_MEMBER_IDS,
+                                  ...Object.keys(state.people).filter(
+                                    (id) => id !== 'visitor' && state.people[id]?.isDynamicFictional
+                                  ),
+                                ])
+                              ).map((mId) => (
                                 <option key={mId} value={mId}>
-                                  {PEOPLE[mId].name}
+                                  {personName(mId)}
                                 </option>
                               ))}
                             </select>

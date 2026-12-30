@@ -6,20 +6,17 @@ import {
   IconClose,
   IconLock,
 } from '../calendar/icons';
-import { ALL_MEMBER_IDS, PEOPLE } from '../calendar/seed';
 import {
   getNotificationsForRole,
-  getVisibleCalendars,
   isQuietHoursCurrentlyActive,
 } from '../calendar/selectors';
 import {
   CalendarState,
   CalendarSymbolId,
-  MemberId,
   ReminderSettings,
 } from '../calendar/types';
 
-const CALENDAR_PRESETS = [
+export const CALENDAR_PRESETS = [
   { color: '#153F3D', softBg: '#E6ECEB', textColor: '#153F3D', label: { en: 'Ink', de: 'Tinte' } },
   { color: '#00645C', softBg: '#D7EEE3', textColor: '#004E48', label: { en: 'Teal', de: 'Petrol' } },
   { color: '#9C4A1A', softBg: '#FBE9DC', textColor: '#7C3710', label: { en: 'Apricot', de: 'Aprikose' } },
@@ -28,16 +25,23 @@ const CALENDAR_PRESETS = [
   { color: '#5C4D7D', softBg: '#EFEBF7', textColor: '#433561', label: { en: 'Plum', de: 'Pflaume' } },
 ];
 
-const SYMBOL_OPTIONS: CalendarSymbolId[] = ['lock', 'star', 'sun', 'home', 'leaf', 'people'];
+export const SYMBOL_OPTIONS: CalendarSymbolId[] = ['lock', 'star', 'sun', 'home', 'leaf', 'people'];
 
 interface ModalShellProps {
   title: string;
   closeLabel: string;
   onClose: () => void;
+  wide?: boolean;
   children: React.ReactNode;
 }
 
-const ModalShell: React.FC<ModalShellProps> = ({ title, closeLabel, onClose, children }) => (
+export const ModalShell: React.FC<ModalShellProps> = ({
+  title,
+  closeLabel,
+  onClose,
+  wide = false,
+  children,
+}) => (
   <div
     className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 mc-animate-fade"
     style={{ backgroundColor: 'rgba(21, 63, 61, 0.4)' }}
@@ -48,7 +52,7 @@ const ModalShell: React.FC<ModalShellProps> = ({ title, closeLabel, onClose, chi
       aria-modal="true"
       aria-label={title}
       onClick={(e) => e.stopPropagation()}
-      className="w-full sm:max-w-lg max-h-[90vh] rounded-t-2xl sm:rounded-2xl border mc-hairline flex flex-col overflow-hidden mc-animate-sheet"
+      className={`w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} max-h-[90vh] rounded-t-2xl sm:rounded-2xl border mc-hairline flex flex-col overflow-hidden mc-animate-sheet`}
       style={{ backgroundColor: 'var(--mc-ivory)' }}
     >
       <div className="px-5 py-3.5 border-b mc-hairline flex items-center justify-between gap-3 shrink-0">
@@ -69,180 +73,6 @@ const ModalShell: React.FC<ModalShellProps> = ({ title, closeLabel, onClose, chi
     </div>
   </div>
 );
-
-export const CreateEventModal: React.FC<{
-  state: CalendarState;
-  onClose: () => void;
-  onSubmit: (payload: {
-    title: string;
-    calendarId: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    location: string;
-    note: string;
-    privateOwnerOnly: boolean;
-  }) => void;
-}> = ({ state, onClose, onSubmit }) => {
-  const lang = state.language;
-  const visibleCals = getVisibleCalendars(state);
-  const [title, setTitle] = useState('');
-  const [calendarId, setCalendarId] = useState(visibleCals[0]?.id ?? 'cal-personal');
-  const [date, setDate] = useState(state.selectedDate);
-  const [startTime, setStartTime] = useState('15:00');
-  const [endTime, setEndTime] = useState('16:00');
-  const [location, setLocation] = useState('');
-  const [note, setNote] = useState('');
-  const [privateOwnerOnly, setPrivateOwnerOnly] = useState(calendarId === 'cal-personal');
-
-  return (
-    <ModalShell
-      title={tText(UI_COPY.createEventTitle, lang)}
-      closeLabel={tText(UI_COPY.close, lang)}
-      onClose={onClose}
-    >
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!title.trim()) return;
-          onSubmit({ title, calendarId, date, startTime, endTime, location, note, privateOwnerOnly });
-          onClose();
-        }}
-      >
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-            {tText(UI_COPY.eventTitleLabel, lang)}
-          </span>
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm"
-            style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-            {tText(UI_COPY.eventCalendarLabel, lang)}
-          </span>
-          <select
-            value={calendarId}
-            onChange={(e) => setCalendarId(e.target.value)}
-            className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm"
-            style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-          >
-            {visibleCals.map((c) => (
-              <option key={c.id} value={c.id}>
-                {tText(c.name, lang)}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-              {tText(UI_COPY.eventDateLabel, lang)}
-            </span>
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm mc-tabular"
-              style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-              {tText(UI_COPY.eventStartLabel, lang)}
-            </span>
-            <input
-              type="time"
-              required
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm mc-tabular"
-              style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-              {tText(UI_COPY.eventEndLabel, lang)}
-            </span>
-            <input
-              type="time"
-              required
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm mc-tabular"
-              style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-            />
-          </label>
-        </div>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-            {tText(UI_COPY.eventLocationLabel, lang)}
-          </span>
-          <input
-            type="text"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            className="min-h-[44px] px-3 rounded-lg border mc-hairline text-sm"
-            style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold" style={{ color: 'var(--mc-ink)' }}>
-            {tText(UI_COPY.eventNoteLabel, lang)}
-          </span>
-          <textarea
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="p-3 rounded-lg border mc-hairline text-sm"
-            style={{ backgroundColor: 'var(--mc-surface)', color: 'var(--mc-ink)' }}
-          />
-        </label>
-
-        <label className="flex items-start gap-2.5 min-h-[44px] cursor-pointer text-xs leading-relaxed">
-          <input
-            type="checkbox"
-            checked={privateOwnerOnly}
-            onChange={(e) => setPrivateOwnerOnly(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[#00645C]"
-          />
-          <span style={{ color: 'var(--mc-ink)' }}>
-            {tText(UI_COPY.eventSensitiveCheck, lang)}
-          </span>
-        </label>
-
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="mc-interactive min-h-[44px] px-4 rounded-lg text-sm font-semibold border mc-hairline"
-            style={{ color: 'var(--mc-ink)', backgroundColor: 'var(--mc-surface)' }}
-          >
-            {tText(UI_COPY.cancel, lang)}
-          </button>
-          <button
-            type="submit"
-            className="mc-interactive min-h-[44px] px-5 rounded-lg text-sm font-semibold"
-            style={{ backgroundColor: 'var(--mc-teal)', color: '#FFFDF8' }}
-          >
-            {tText(UI_COPY.save, lang)}
-          </button>
-        </div>
-      </form>
-    </ModalShell>
-  );
-};
 
 export const CreateCalendarModal: React.FC<{
   state: CalendarState;
@@ -385,218 +215,6 @@ export const CreateCalendarModal: React.FC<{
           </button>
         </div>
       </form>
-    </ModalShell>
-  );
-};
-
-export const AccessModal: React.FC<{
-  state: CalendarState;
-  onClose: () => void;
-  onInvite: (calendarId: string, memberId: MemberId) => void;
-  onAccept: (calendarId: string, memberId: MemberId) => void;
-  onRevoke: (calendarId: string, memberId: MemberId) => void;
-  onLeave: (calendarId: string, memberId: MemberId) => void;
-}> = ({ state, onClose, onInvite, onAccept, onRevoke, onLeave }) => {
-  const lang = state.language;
-  const role = state.currentRole;
-  const manageable =
-    role === 'visitor'
-      ? []
-      : state.calendars.filter(
-          (c) =>
-            c.ownerId === role ||
-            c.memberIds.includes(role as MemberId) ||
-            c.invites.some((i) => i.memberId === role && i.status === 'pending')
-        );
-
-  const [inviteChoice, setInviteChoice] = useState<Record<string, MemberId>>({});
-
-  return (
-    <ModalShell
-      title={tText(UI_COPY.accessModalTitle, lang)}
-      closeLabel={tText(UI_COPY.close, lang)}
-      onClose={onClose}
-    >
-      <p className="text-xs leading-relaxed mb-4" style={{ color: 'var(--mc-ink-muted)' }}>
-        {tText(UI_COPY.accessModalIntro, lang)}
-      </p>
-
-      {manageable.length === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--mc-ink-muted)' }}>
-          {tText(UI_COPY.noSharedCalendarsManage, lang)}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-5">
-          {manageable.map((cal) => {
-            const isOwner = cal.ownerId === role;
-            const availableToInvite = ALL_MEMBER_IDS.filter(
-              (mId) => !cal.memberIds.includes(mId)
-            );
-            const selectedInvite =
-              inviteChoice[cal.id] && availableToInvite.includes(inviteChoice[cal.id])
-                ? inviteChoice[cal.id]
-                : availableToInvite[0];
-
-            return (
-              <section
-                key={cal.id}
-                className="p-4 rounded-xl border mc-hairline flex flex-col gap-3"
-                style={{ backgroundColor: 'var(--mc-surface)' }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: cal.softBg, color: cal.textColor }}
-                    >
-                      <CalendarSymbol symbol={cal.symbol} size={15} />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--mc-ink)' }}>
-                        {tText(cal.name, lang)}
-                      </h3>
-                      <div className="text-[11px]" style={{ color: 'var(--mc-ink-muted)' }}>
-                        {tText(UI_COPY.privacyOwnerLabel, lang)}: {PEOPLE[cal.ownerId]?.name}
-                        {' · '}
-                        {cal.memberIds.length}{' '}
-                        {lang === 'de' ? 'Mitglieder' : cal.memberIds.length === 1 ? 'member' : 'members'}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--mc-ink-muted)' }}>
-                  {tText(cal.description, lang)}
-                </p>
-
-                {/* Members */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--mc-ink-muted)' }}>
-                    {tText(UI_COPY.membersLabel, lang)}
-                  </div>
-                  <ul className="divide-y mc-hairline">
-                    {cal.memberIds.map((mId) => (
-                      <li key={mId} className="py-1.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium" style={{ color: 'var(--mc-ink)' }}>
-                          {PEOPLE[mId]?.name}
-                          {mId === cal.ownerId ? ` (${tText(UI_COPY.privacyOwnerLabel, lang)})` : ''}
-                        </span>
-                        {mId !== cal.ownerId && (isOwner || mId === role) && (
-                          <div className="flex gap-1.5 shrink-0">
-                            {isOwner && (
-                              <button
-                                type="button"
-                                onClick={() => onRevoke(cal.id, mId)}
-                                className="mc-interactive min-h-[36px] px-2.5 rounded border mc-hairline font-semibold hover:bg-[#FDECEC]"
-                                style={{ color: 'var(--mc-danger)' }}
-                              >
-                                {tText(UI_COPY.revoke, lang)}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onLeave(cal.id, mId)}
-                              className="mc-interactive min-h-[36px] px-2.5 rounded border mc-hairline font-semibold hover:bg-[#EFE9DC]"
-                              style={{ color: 'var(--mc-ink-muted)' }}
-                            >
-                              {mId === role
-                                ? tText(UI_COPY.leave, lang)
-                                : tText(UI_COPY.simulateLeave, lang)}
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Pending / Revoked Invites */}
-                {cal.invites.length > 0 && (
-                  <div className="flex flex-col gap-1.5 pt-2 border-t mc-hairline">
-                    <div className="text-xs font-semibold" style={{ color: 'var(--mc-ink-muted)' }}>
-                      {tText(UI_COPY.pendingInvitesLabel, lang)}
-                    </div>
-                    <ul className="flex flex-col gap-1.5">
-                      {cal.invites.map((inv) => (
-                        <li
-                          key={inv.memberId}
-                          className="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span className="truncate" style={{ color: 'var(--mc-ink)' }}>
-                            {PEOPLE[inv.memberId]?.name} · {inv.status}
-                          </span>
-                          <div className="flex gap-1.5 shrink-0">
-                            {inv.status === 'pending' && (isOwner || inv.memberId === role) && (
-                              <button
-                                type="button"
-                                onClick={() => onAccept(cal.id, inv.memberId)}
-                                className="mc-interactive min-h-[36px] px-2.5 rounded font-semibold"
-                                style={{ backgroundColor: 'var(--mc-teal)', color: '#FFFDF8' }}
-                              >
-                                {tText(UI_COPY.accept, lang)}
-                              </button>
-                            )}
-                            {inv.status !== 'revoked' && isOwner && (
-                              <button
-                                type="button"
-                                onClick={() => onRevoke(cal.id, inv.memberId)}
-                                className="mc-interactive min-h-[36px] px-2.5 rounded border mc-hairline font-semibold"
-                                style={{ color: 'var(--mc-danger)' }}
-                              >
-                                {tText(UI_COPY.revoke, lang)}
-                              </button>
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Left members */}
-                {cal.leftMemberIds.length > 0 && (
-                  <div className="text-xs pt-2 border-t mc-hairline" style={{ color: 'var(--mc-ink-muted)' }}>
-                    {tText(UI_COPY.leftMembersLabel, lang)}:{' '}
-                    {cal.leftMemberIds.map((id) => PEOPLE[id]?.name).join(', ')}
-                  </div>
-                )}
-
-                {/* Invite form (owner only) */}
-                {isOwner && availableToInvite.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-2 border-t mc-hairline">
-                    <select
-                      aria-label={tText(UI_COPY.inviteMemberLabel, lang)}
-                      value={selectedInvite}
-                      onChange={(e) =>
-                        setInviteChoice((prev) => ({
-                          ...prev,
-                          [cal.id]: e.target.value as MemberId,
-                        }))
-                      }
-                      className="flex-1 min-w-[160px] min-h-[44px] px-3 rounded-lg border mc-hairline text-xs"
-                      style={{ backgroundColor: 'var(--mc-ivory)', color: 'var(--mc-ink)' }}
-                    >
-                      {availableToInvite.map((mId) => (
-                        <option key={mId} value={mId}>
-                          {PEOPLE[mId].name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => onInvite(cal.id, selectedInvite)}
-                      className="mc-interactive min-h-[44px] px-4 rounded-lg text-xs font-semibold shrink-0"
-                      style={{ backgroundColor: 'var(--mc-teal)', color: '#FFFDF8' }}
-                    >
-                      {tText(UI_COPY.invite, lang)}
-                    </button>
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-      )}
     </ModalShell>
   );
 };

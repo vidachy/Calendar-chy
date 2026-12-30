@@ -1,6 +1,7 @@
 export type RoleId = 'alex' | 'maya' | 'nora' | 'visitor';
 
-export type MemberId = 'alex' | 'maya' | 'nora' | 'tomasz' | 'henrik' | 'berta';
+/** Predefined members plus dynamically added fictional members */
+export type MemberId = string;
 
 export type Language = 'en' | 'de' | 'fa' | 'ckb' | 'kmr' | 'ar';
 
@@ -28,6 +29,16 @@ export type TravelMode = 'together' | 'separately' | 'undecided';
 
 export type VolunteerAssignmentStatus = 'confirmed' | 'pending' | 'declined' | 'uncovered';
 
+export type CalendarMemberRole =
+  | 'owner'
+  | 'administrator'
+  | 'coordinator'
+  | 'editor'
+  | 'participant'
+  | 'guest';
+
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked';
+
 /**
  * Localized text entry. `en` and `de` are required baselines; additional
  * languages (fa, ckb, kmr, ar, or future locales) can be supplied inline
@@ -45,18 +56,26 @@ export interface BilingualText {
 export interface Person {
   id: MemberId | 'visitor';
   name: string;
+  email?: string;
+  username?: string;
   shortLabel: BilingualText;
   roleSummary: BilingualText;
   isDemoRole: boolean;
   isAssociationMember: boolean;
   isFamilyMember: boolean;
+  isDynamicFictional?: boolean;
 }
 
 export interface CalendarInvite {
   memberId: MemberId;
-  status: 'pending' | 'accepted' | 'revoked';
+  status: InviteStatus;
+  role: CalendarMemberRole;
   invitedBy: MemberId;
   invitedAt: string;
+  expiresAt?: string;
+  inviteLink?: string;
+  qrPayload?: string;
+  resentCount?: number;
 }
 
 export interface CalendarDefinition {
@@ -70,7 +89,10 @@ export interface CalendarDefinition {
   ownerId: MemberId;
   visibility: 'private' | 'shared' | 'public';
   isSensitivePersonal?: boolean;
+  isArchived?: boolean;
   memberIds: MemberId[];
+  /** Explicit per-member permission roles for flexible access control */
+  memberRoles: Record<MemberId, CalendarMemberRole>;
   invites: CalendarInvite[];
   leftMemberIds: MemberId[];
   visibleToVisitor: boolean;
@@ -95,6 +117,14 @@ export interface BringItem {
   id: string;
   label: string;
   claimedBy: MemberId | null;
+}
+
+export interface PreparationTask {
+  id: string;
+  label: string;
+  done: boolean;
+  ownerId: MemberId;
+  privateOnly: boolean;
 }
 
 export interface FamilyCoordination {
@@ -144,6 +174,10 @@ export interface EventRecord {
   familyCoordination?: FamilyCoordination;
   // Volunteer roster (NEVER visible to visitor)
   volunteerMeta?: VolunteerMeta;
+  // Per-member private notes (strictly visible only to the author)
+  privateNotes?: Record<string, string>;
+  // Preparation tasks (supports shared event tasks and private author-only tasks)
+  preparationTasks?: PreparationTask[];
   // Private owner-only sensitivity marker (e.g. personal aid interest / appointment)
   privateOwnerOnly?: boolean;
   sensitiveTag?: BilingualText;
@@ -179,6 +213,31 @@ export interface ReminderSettings {
   genericPreviewsOnly: boolean;
 }
 
+/**
+ * Separate data model for demonstration scenarios — intentionally distinct
+ * from actual personal calendars so users never confuse demos with real plans.
+ */
+export interface ScenarioSnapshotData {
+  calendars: CalendarDefinition[];
+  events: EventRecord[];
+  activeCalendarFilterIds: Record<string, boolean>;
+  people: Record<string, Person>;
+  breakfastMoved: boolean;
+}
+
+export interface DemoScenario {
+  id: string;
+  name: BilingualText;
+  description: BilingualText;
+  kind: 'built-in' | 'custom';
+  targetRole?: RoleId;
+  targetEventId?: string;
+  targetDate?: string;
+  createdAt: string;
+  /** Optional saved calendar arrangement restored when launching this scenario */
+  snapshot?: ScenarioSnapshotData;
+}
+
 export interface CalendarState {
   currentRole: RoleId;
   language: Language;
@@ -189,9 +248,13 @@ export interface CalendarState {
   monthAnchor: string; // YYYY-MM-01
   selectedEventId: string | null;
   activeCalendarFilterIds: Record<string, boolean>;
+  showArchivedCalendars: boolean;
+  people: Record<string, Person>;
   calendars: CalendarDefinition[];
   events: EventRecord[];
   notifications: NotificationItem[];
+  scenarios: DemoScenario[];
+  activeScenarioId: string | null;
   reminderSettings: ReminderSettings;
   simulatedNowTime: string; // HH:MM for demonstrating quiet hours
   breakfastMoved: boolean;

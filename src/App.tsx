@@ -20,19 +20,32 @@ import {
   getVisibleEvents,
 } from './calendar/selectors';
 import { createInitialState } from './calendar/seed';
-import { CalendarViewMode } from './calendar/types';
+import { CalendarViewMode, EventRecord } from './calendar/types';
 import { AgendaView } from './components/AgendaView';
+import { CalendarManagerModal } from './components/CalendarManagerModal';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import {
-  AccessModal,
   CreateCalendarModal,
-  CreateEventModal,
   NotificationsModal,
 } from './components/CreateModals';
 import { EventDrawer } from './components/EventDrawer';
+import { EventEditorModal } from './components/EventEditorModal';
+import { InvitationsModal } from './components/InvitationsModal';
 import { MonthView } from './components/MonthView';
+import { ScenarioManagerModal } from './components/ScenarioManagerModal';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { WeekView } from './components/WeekView';
+
+type ModalKind =
+  | null
+  | 'create-event'
+  | 'edit-event'
+  | 'create-calendar'
+  | 'manage-calendars'
+  | 'manage-scenarios'
+  | 'access'
+  | 'notifications';
 
 function initCalendarState() {
   const base = createInitialState();
@@ -45,9 +58,9 @@ function initCalendarState() {
 
 export default function App() {
   const [state, dispatch] = useReducer(calendarReducer, undefined, initCalendarState);
-  const [openModal, setOpenModal] = useState<
-    null | 'create-event' | 'create-calendar' | 'access' | 'notifications'
-  >(null);
+  const [openModal, setOpenModal] = useState<ModalKind>(null);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [deleteEventTarget, setDeleteEventTarget] = useState<EventRecord | null>(null);
 
   const lang = state.language;
   const langMeta = getLanguageMeta(lang);
@@ -60,17 +73,20 @@ export default function App() {
     document.documentElement.dataset.script = langMeta.script;
   }, [lang, dir, langMeta.script]);
 
-  // Keyboard Escape support for drawer and modals
+  // Keyboard Escape support for confirm dialog, modals, and drawer
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (openModal) setOpenModal(null);
-        else if (state.selectedEventId) dispatch({ type: 'SELECT_EVENT', eventId: null });
+        if (deleteEventTarget) setDeleteEventTarget(null);
+        else if (openModal) {
+          setOpenModal(null);
+          setEditingEventId(null);
+        } else if (state.selectedEventId) dispatch({ type: 'SELECT_EVENT', eventId: null });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openModal, state.selectedEventId]);
+  }, [openModal, deleteEventTarget, state.selectedEventId]);
 
   const unreadCount = getUnreadCountForRole(state);
   const visibleCalendars = getVisibleCalendars(state);
@@ -98,10 +114,9 @@ export default function App() {
     dispatch({ type: 'SELECT_EVENT', eventId: 'evt-family-breakfast' });
   };
 
-  const openVolunteerDemo = () => {
-    dispatch({ type: 'SELECT_DATE', date: '2027-01-13' });
-    dispatch({ type: 'SELECT_EVENT', eventId: 'evt-lunch-2027-01-13' });
-  };
+  const editingEvent = editingEventId
+    ? state.events.find((e) => e.id === editingEventId) ?? null
+    : null;
 
   return (
     <div
@@ -122,6 +137,8 @@ export default function App() {
         onOpenNotifications={() => setOpenModal('notifications')}
         onResetDemo={() => {
           setOpenModal(null);
+          setEditingEventId(null);
+          setDeleteEventTarget(null);
           dispatch({ type: 'RESET_DEMO' });
         }}
       />
@@ -165,21 +182,22 @@ export default function App() {
             dispatch({ type: 'TOGGLE_CALENDAR_FILTER', calendarId })
           }
           onShowAllCalendars={() => dispatch({ type: 'SHOW_ALL_CALENDARS' })}
+          onToggleShowArchived={() => dispatch({ type: 'TOGGLE_SHOW_ARCHIVED' })}
           onOpenCreateEvent={() => setOpenModal('create-event')}
           onOpenCreateCalendar={() => setOpenModal('create-calendar')}
+          onOpenManageCalendars={() => setOpenModal('manage-calendars')}
           onOpenAccessModal={() => setOpenModal('access')}
-          onOpenBreakfastDemo={openBreakfastDemo}
-          onOpenVolunteerDemo={openVolunteerDemo}
+          onOpenManageScenarios={() => setOpenModal('manage-scenarios')}
+          onLaunchScenario={(scenarioId) =>
+            dispatch({ type: 'APPLY_SCENARIO', scenarioId })
+          }
           onMoveBreakfast={() => {
             dispatch({ type: 'SIMULATE_MOVE_BREAKFAST' });
             openBreakfastDemo();
           }}
         />
 
-        <main
-          id="main-calendar"
-          className="flex-1 min-w-0 flex flex-col min-h-0"
-        >
+        <main id="main-calendar" className="flex-1 min-w-0 flex flex-col min-h-0">
           {/* Calendar Toolbar */}
           <div
             className="px-4 lg:px-6 py-3 border-b mc-hairline flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
@@ -252,7 +270,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* 10-second calm scan line: unboxed inline status summary */}
+          {/* 10-second calm scan line */}
           {(attentionCount > 0 || changedCount > 0 || unreadCount > 0) && (
             <div
               className="px-4 lg:px-6 py-2 border-b mc-hairline flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
@@ -284,7 +302,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Mobile compact calendar filter strip + quick private calendar / access buttons */}
+          {/* Mobile compact calendar filter strip + quick management shortcuts */}
           <div
             className="lg:hidden px-3 py-2 border-b mc-hairline mc-scroll-x flex items-center gap-1.5"
             style={{ backgroundColor: 'var(--mc-ivory)' }}
@@ -318,12 +336,12 @@ export default function App() {
               <>
                 <button
                   type="button"
-                  onClick={() => setOpenModal('create-calendar')}
+                  onClick={() => setOpenModal('manage-calendars')}
                   className="mc-interactive min-h-[40px] px-2.5 rounded-lg border mc-hairline text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
                   style={{ color: 'var(--mc-teal)', backgroundColor: 'var(--mc-surface)' }}
                 >
-                  <IconPlus size={14} />
-                  <span>{lang === 'de' ? 'Kalender' : 'Calendar'}</span>
+                  <CalendarSymbol symbol="people" size={14} />
+                  <span>{tText(UI_COPY.manageCalendars, lang)}</span>
                 </button>
                 <button
                   type="button"
@@ -332,10 +350,19 @@ export default function App() {
                   style={{ color: 'var(--mc-ink)', backgroundColor: 'var(--mc-surface)' }}
                 >
                   <IconShield size={14} />
-                  <span>{lang === 'de' ? 'Zugriff' : 'Access'}</span>
+                  <span>{tText(UI_COPY.manageAccess, lang)}</span>
                 </button>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={() => setOpenModal('manage-scenarios')}
+              className="mc-interactive min-h-[40px] px-2.5 rounded-lg border mc-hairline text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
+              style={{ color: 'var(--mc-ink)', backgroundColor: 'var(--mc-ivory-strong)' }}
+            >
+              <span>{tText(UI_COPY.tryScenarioHeading, lang)}</span>
+            </button>
           </div>
 
           {/* Active Calendar View */}
@@ -363,7 +390,7 @@ export default function App() {
           )}
         </main>
 
-        {/* Event Details Drawer (desktop docked / mobile bottom sheet) */}
+        {/* Event Details Drawer */}
         <EventDrawer
           state={state}
           onClose={() => dispatch({ type: 'SELECT_EVENT', eventId: null })}
@@ -405,10 +432,36 @@ export default function App() {
           onToggleCancelEvent={(eventId) =>
             dispatch({ type: 'TOGGLE_CANCEL_EVENT', eventId })
           }
+          onEditEvent={(eventId) => {
+            setEditingEventId(eventId);
+            setOpenModal('edit-event');
+          }}
+          onDuplicateEvent={(eventId) =>
+            dispatch({ type: 'DUPLICATE_EVENT', eventId })
+          }
+          onDeleteEvent={(eventId) => {
+            const evt = state.events.find((e) => e.id === eventId) ?? null;
+            setDeleteEventTarget(evt);
+          }}
+          onMoveEventToCalendar={(eventId, targetCalendarId) =>
+            dispatch({ type: 'MOVE_EVENT_TO_CALENDAR', eventId, targetCalendarId })
+          }
+          onUpdatePrivateNote={(eventId, note) =>
+            dispatch({ type: 'UPDATE_EVENT_PRIVATE_NOTE', eventId, note })
+          }
+          onAddPrepTask={(eventId, label, privateOnly) =>
+            dispatch({ type: 'ADD_PREP_TASK', eventId, label, privateOnly })
+          }
+          onTogglePrepTask={(eventId, taskId) =>
+            dispatch({ type: 'TOGGLE_PREP_TASK', eventId, taskId })
+          }
+          onDeletePrepTask={(eventId, taskId) =>
+            dispatch({ type: 'DELETE_PREP_TASK', eventId, taskId })
+          }
         />
       </div>
 
-      {/* Mobile Sticky Add Button (paired with pb-32 in AgendaView so last item is never covered) */}
+      {/* Mobile Sticky Add Button */}
       {canCreate && !state.selectedEventId && (
         <button
           type="button"
@@ -427,10 +480,24 @@ export default function App() {
 
       {/* Modals */}
       {openModal === 'create-event' && (
-        <CreateEventModal
+        <EventEditorModal
           state={state}
           onClose={() => setOpenModal(null)}
-          onSubmit={(payload) => dispatch({ type: 'CREATE_EVENT', ...payload })}
+          onCreate={(payload) => dispatch({ type: 'CREATE_EVENT', ...payload })}
+          onUpdate={(payload) => dispatch({ type: 'UPDATE_EVENT', ...payload })}
+        />
+      )}
+
+      {openModal === 'edit-event' && editingEvent && (
+        <EventEditorModal
+          state={state}
+          editingEvent={editingEvent}
+          onClose={() => {
+            setOpenModal(null);
+            setEditingEventId(null);
+          }}
+          onCreate={(payload) => dispatch({ type: 'CREATE_EVENT', ...payload })}
+          onUpdate={(payload) => dispatch({ type: 'UPDATE_EVENT', ...payload })}
         />
       )}
 
@@ -442,18 +509,76 @@ export default function App() {
         />
       )}
 
-      {openModal === 'access' && (
-        <AccessModal
+      {openModal === 'manage-calendars' && (
+        <CalendarManagerModal
           state={state}
           onClose={() => setOpenModal(null)}
-          onInvite={(calendarId, memberId) =>
-            dispatch({ type: 'INVITE_MEMBER', calendarId, memberId })
+          onCreate={(payload) => dispatch({ type: 'CREATE_CALENDAR', ...payload })}
+          onUpdate={(payload) => dispatch({ type: 'UPDATE_CALENDAR', ...payload })}
+          onDuplicate={(calendarId) => dispatch({ type: 'DUPLICATE_CALENDAR', calendarId })}
+          onArchive={(calendarId) => dispatch({ type: 'ARCHIVE_CALENDAR', calendarId })}
+          onRestore={(calendarId) => dispatch({ type: 'RESTORE_CALENDAR', calendarId })}
+          onToggleShowArchived={() => dispatch({ type: 'TOGGLE_SHOW_ARCHIVED' })}
+          onDelete={(calendarId) => dispatch({ type: 'DELETE_CALENDAR', calendarId })}
+          onTransferOwnership={(calendarId, newOwnerId) =>
+            dispatch({ type: 'TRANSFER_CALENDAR_OWNERSHIP', calendarId, newOwnerId })
+          }
+          onLeave={(calendarId, memberId) =>
+            dispatch({ type: 'MEMBER_LEAVE_CALENDAR', calendarId, memberId })
+          }
+        />
+      )}
+
+      {openModal === 'manage-scenarios' && (
+        <ScenarioManagerModal
+          state={state}
+          onClose={() => setOpenModal(null)}
+          onCreate={(name, description, targetRole) =>
+            dispatch({ type: 'CREATE_SCENARIO', name, description, targetRole })
+          }
+          onSaveCurrent={(name, description) =>
+            dispatch({ type: 'SAVE_CURRENT_AS_SCENARIO', name, description })
+          }
+          onUpdate={(scenarioId, name, description) =>
+            dispatch({ type: 'UPDATE_SCENARIO', scenarioId, name, description })
+          }
+          onDuplicate={(scenarioId) => dispatch({ type: 'DUPLICATE_SCENARIO', scenarioId })}
+          onDelete={(scenarioId) => dispatch({ type: 'DELETE_SCENARIO', scenarioId })}
+          onRestoreBuiltIns={() => dispatch({ type: 'RESTORE_BUILTIN_SCENARIOS' })}
+          onLaunch={(scenarioId) => dispatch({ type: 'APPLY_SCENARIO', scenarioId })}
+        />
+      )}
+
+      {openModal === 'access' && (
+        <InvitationsModal
+          state={state}
+          onClose={() => setOpenModal(null)}
+          onAddFictionalMember={(name, email, username) =>
+            dispatch({ type: 'ADD_FICTIONAL_MEMBER', name, email, username })
+          }
+          onInviteMembers={(calendarId, memberIds, role) =>
+            dispatch({ type: 'INVITE_MEMBERS', calendarId, memberIds, role })
           }
           onAccept={(calendarId, memberId) =>
             dispatch({ type: 'ACCEPT_INVITE', calendarId, memberId })
           }
+          onDecline={(calendarId, memberId) =>
+            dispatch({ type: 'DECLINE_INVITE', calendarId, memberId })
+          }
+          onExpire={(calendarId, memberId) =>
+            dispatch({ type: 'EXPIRE_INVITE', calendarId, memberId })
+          }
           onRevoke={(calendarId, memberId) =>
             dispatch({ type: 'REVOKE_INVITE', calendarId, memberId })
+          }
+          onResend={(calendarId, memberId) =>
+            dispatch({ type: 'RESEND_INVITE', calendarId, memberId })
+          }
+          onChangeMemberRole={(calendarId, memberId, role) =>
+            dispatch({ type: 'CHANGE_MEMBER_ROLE', calendarId, memberId, role })
+          }
+          onRemoveMember={(calendarId, memberId) =>
+            dispatch({ type: 'REMOVE_MEMBER', calendarId, memberId })
           }
           onLeave={(calendarId, memberId) =>
             dispatch({ type: 'MEMBER_LEAVE_CALENDAR', calendarId, memberId })
@@ -472,6 +597,45 @@ export default function App() {
           onOpenEvent={(eventId) => dispatch({ type: 'SELECT_EVENT', eventId })}
           onUpdateSettings={(patch) => dispatch({ type: 'UPDATE_REMINDER_SETTINGS', patch })}
           onSetClock={(hhmm) => dispatch({ type: 'SET_SIMULATED_CLOCK', hhmm })}
+        />
+      )}
+
+      {deleteEventTarget && (
+        <ConfirmDialog
+          title={tText(UI_COPY.confirmDeleteEventTitle, lang)}
+          body={`${tText(deleteEventTarget.title, lang)}: ${tText(UI_COPY.confirmDeleteEventBody, lang)}`}
+          confirmLabel={
+            deleteEventTarget.seriesId
+              ? tText(UI_COPY.applyToEntireSeries, lang)
+              : tText(UI_COPY.deleteLabel, lang)
+          }
+          secondaryActionLabel={
+            deleteEventTarget.seriesId
+              ? tText(UI_COPY.applyToSingleOnly, lang)
+              : undefined
+          }
+          onSecondaryAction={
+            deleteEventTarget.seriesId
+              ? () => {
+                  dispatch({
+                    type: 'DELETE_EVENT',
+                    eventId: deleteEventTarget.id,
+                    scope: 'single',
+                  });
+                  setDeleteEventTarget(null);
+                }
+              : undefined
+          }
+          cancelLabel={tText(UI_COPY.cancel, lang)}
+          onConfirm={() => {
+            dispatch({
+              type: 'DELETE_EVENT',
+              eventId: deleteEventTarget.id,
+              scope: deleteEventTarget.seriesId ? 'series' : 'single',
+            });
+            setDeleteEventTarget(null);
+          }}
+          onCancel={() => setDeleteEventTarget(null)}
         />
       )}
     </div>

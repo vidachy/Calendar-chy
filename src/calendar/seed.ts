@@ -1,10 +1,21 @@
 import { SIMULATED_TODAY, getStartOfWeek } from './dateUtils';
+import { createBuiltInScenarios } from './scenarios';
 import { CalendarDefinition, CalendarState, EventRecord, NotificationItem, Person } from './types';
+
+function makeInvitePayload(calId: string, memberId: string): { inviteLink: string; qrPayload: string } {
+  const token = `${calId}-${memberId}-demo`.replace(/[^a-zA-Z0-9-]/g, '');
+  return {
+    inviteLink: `local-invite://my-calendar/${token}`,
+    qrPayload: `MYCAL:DEMO:${token}`,
+  };
+}
 
 export const PEOPLE: Record<string, Person> = {
   alex: {
     id: 'alex',
     name: 'Alex Lindner',
+    email: 'alex.lindner@demo.example',
+    username: '@alex.lindner',
     shortLabel: { en: 'Alex', de: 'Alex' },
     roleSummary: {
       en: 'Member · All 7 private & shared groups',
@@ -17,6 +28,8 @@ export const PEOPLE: Record<string, Person> = {
   maya: {
     id: 'maya',
     name: 'Maya Lindner',
+    email: 'maya.lindner@demo.example',
+    username: '@maya.lindner',
     shortLabel: { en: 'Maya', de: 'Maya' },
     roleSummary: {
       en: 'Family & Neighbours with kids',
@@ -29,6 +42,8 @@ export const PEOPLE: Record<string, Person> = {
   nora: {
     id: 'nora',
     name: 'Nora Brenner',
+    email: 'nora.brenner@demo.example',
+    username: '@nora.brenner',
     shortLabel: { en: 'Nora', de: 'Nora' },
     roleSummary: {
       en: 'Garden coordinator & Friends',
@@ -41,6 +56,8 @@ export const PEOPLE: Record<string, Person> = {
   visitor: {
     id: 'visitor',
     name: 'Samira Vogt',
+    email: 'samira.vogt@demo.example',
+    username: '@samira.guest',
     shortLabel: { en: 'Visitor', de: 'Gast' },
     roleSummary: {
       en: 'Public visitor · Read-only public',
@@ -53,6 +70,8 @@ export const PEOPLE: Record<string, Person> = {
   tomasz: {
     id: 'tomasz',
     name: 'Tomasz Nowak',
+    email: 'tomasz.nowak@demo.example',
+    username: '@tomasz.n',
     shortLabel: { en: 'Tomasz', de: 'Tomasz' },
     roleSummary: {
       en: 'Garden Association member',
@@ -65,6 +84,8 @@ export const PEOPLE: Record<string, Person> = {
   henrik: {
     id: 'henrik',
     name: 'Henrik Lindner',
+    email: 'henrik.lindner@demo.example',
+    username: '@henrik.l',
     shortLabel: { en: 'Henrik', de: 'Henrik' },
     roleSummary: {
       en: 'Family member · Lindner household',
@@ -77,6 +98,8 @@ export const PEOPLE: Record<string, Person> = {
   berta: {
     id: 'berta',
     name: 'Berta Schuster-Brandstätter',
+    email: 'berta.sb@demo.example',
+    username: '@berta.sb',
     shortLabel: { en: 'Berta S.-B.', de: 'Berta S.-B.' },
     roleSummary: {
       en: 'Garden Association member',
@@ -192,7 +215,9 @@ export function createInitialState(): CalendarState {
       ownerId: 'alex',
       visibility: 'private',
       isSensitivePersonal: true,
+      isArchived: false,
       memberIds: ['alex'],
+      memberRoles: { alex: 'owner' },
       invites: [],
       leftMemberIds: [],
       visibleToVisitor: false,
@@ -210,19 +235,27 @@ export function createInitialState(): CalendarState {
       textColor: '#7C3710',
       ownerId: 'alex',
       visibility: 'shared',
+      isArchived: false,
       memberIds: ['alex', 'maya', 'henrik'],
+      memberRoles: { alex: 'owner', maya: 'editor', henrik: 'participant' },
       invites: [
         {
           memberId: 'maya',
           status: 'accepted',
+          role: 'editor',
           invitedBy: 'alex',
           invitedAt: '2027-01-04',
+          expiresAt: '2027-01-25',
+          ...makeInvitePayload('cal-family', 'maya'),
         },
         {
           memberId: 'henrik',
           status: 'accepted',
+          role: 'participant',
           invitedBy: 'alex',
           invitedAt: '2027-01-04',
+          expiresAt: '2027-01-25',
+          ...makeInvitePayload('cal-family', 'henrik'),
         },
       ],
       leftMemberIds: [],
@@ -241,7 +274,9 @@ export function createInitialState(): CalendarState {
       textColor: '#004E48',
       ownerId: 'nora',
       visibility: 'public',
+      isArchived: false,
       memberIds: ['nora', 'alex', 'tomasz', 'berta'],
+      memberRoles: { nora: 'owner', alex: 'editor', tomasz: 'participant', berta: 'participant' },
       invites: [],
       leftMemberIds: [],
       visibleToVisitor: true,
@@ -259,13 +294,18 @@ export function createInitialState(): CalendarState {
       textColor: '#433561',
       ownerId: 'alex',
       visibility: 'private',
+      isArchived: false,
       memberIds: ['alex'],
+      memberRoles: { alex: 'owner' },
       invites: [
         {
           memberId: 'maya',
           status: 'pending',
+          role: 'participant',
           invitedBy: 'alex',
           invitedAt: '2027-01-10',
+          expiresAt: '2027-01-24',
+          ...makeInvitePayload('cal-quiet-circle', 'maya'),
         },
       ],
       leftMemberIds: [],
@@ -284,31 +324,42 @@ export function createInitialState(): CalendarState {
       textColor: '#1D4B42',
       ownerId: 'alex',
       visibility: 'shared',
+      isArchived: false,
       memberIds: ['alex', 'maya', 'henrik', 'berta'],
+      memberRoles: { alex: 'owner', maya: 'coordinator', henrik: 'participant', berta: 'editor' },
       invites: [
         {
           memberId: 'maya',
           status: 'accepted',
+          role: 'coordinator',
           invitedBy: 'alex',
           invitedAt: '2027-01-05',
+          ...makeInvitePayload('cal-neighbours', 'maya'),
         },
         {
           memberId: 'henrik',
           status: 'accepted',
+          role: 'participant',
           invitedBy: 'alex',
           invitedAt: '2027-01-05',
+          ...makeInvitePayload('cal-neighbours', 'henrik'),
         },
         {
           memberId: 'berta',
           status: 'accepted',
+          role: 'editor',
           invitedBy: 'alex',
           invitedAt: '2027-01-06',
+          ...makeInvitePayload('cal-neighbours', 'berta'),
         },
         {
           memberId: 'tomasz',
           status: 'pending',
+          role: 'guest',
           invitedBy: 'alex',
           invitedAt: '2027-01-09',
+          expiresAt: '2027-01-23',
+          ...makeInvitePayload('cal-neighbours', 'tomasz'),
         },
       ],
       leftMemberIds: [],
@@ -327,19 +378,26 @@ export function createInitialState(): CalendarState {
       textColor: '#1F3B4D',
       ownerId: 'alex',
       visibility: 'shared',
+      isArchived: false,
       memberIds: ['alex', 'tomasz'],
+      memberRoles: { alex: 'owner', tomasz: 'editor' },
       invites: [
         {
           memberId: 'tomasz',
           status: 'accepted',
+          role: 'editor',
           invitedBy: 'alex',
           invitedAt: '2027-01-03',
+          ...makeInvitePayload('cal-colleagues', 'tomasz'),
         },
         {
           memberId: 'berta',
           status: 'pending',
+          role: 'participant',
           invitedBy: 'alex',
           invitedAt: '2027-01-08',
+          expiresAt: '2027-01-22',
+          ...makeInvitePayload('cal-colleagues', 'berta'),
         },
       ],
       leftMemberIds: [],
@@ -358,19 +416,26 @@ export function createInitialState(): CalendarState {
       textColor: '#5E2B3B',
       ownerId: 'alex',
       visibility: 'shared',
+      isArchived: false,
       memberIds: ['alex', 'nora'],
+      memberRoles: { alex: 'owner', nora: 'administrator' },
       invites: [
         {
           memberId: 'nora',
           status: 'accepted',
+          role: 'administrator',
           invitedBy: 'alex',
           invitedAt: '2027-01-04',
+          ...makeInvitePayload('cal-friends', 'nora'),
         },
         {
           memberId: 'maya',
           status: 'pending',
+          role: 'participant',
           invitedBy: 'alex',
           invitedAt: '2027-01-10',
+          expiresAt: '2027-01-24',
+          ...makeInvitePayload('cal-friends', 'maya'),
         },
       ],
       leftMemberIds: [],
@@ -784,6 +849,25 @@ export function createInitialState(): CalendarState {
           },
         ],
       },
+      preparationTasks: [
+        {
+          id: 'task-bf-1',
+          label: 'Charge thermos & check winter gloves',
+          done: false,
+          ownerId: 'alex',
+          privateOnly: false,
+        },
+        {
+          id: 'task-bf-2',
+          label: 'Personal note: confirm bus connection if needed',
+          done: false,
+          ownerId: 'alex',
+          privateOnly: true,
+        },
+      ],
+      privateNotes: {
+        alex: 'Remember quiet corner seating if Pavilion is busy.',
+      },
       demoTag: 'breakfast',
     },
   ];
@@ -908,9 +992,13 @@ export function createInitialState(): CalendarState {
     monthAnchor: '2027-01-01',
     selectedEventId: null,
     activeCalendarFilterIds,
+    showArchivedCalendars: false,
+    people: { ...PEOPLE },
     calendars,
     events,
     notifications,
+    scenarios: createBuiltInScenarios(),
+    activeScenarioId: null,
     reminderSettings: {
       oneDayBefore: true,
       oneHourBefore: true,

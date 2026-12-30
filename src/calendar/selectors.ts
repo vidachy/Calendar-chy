@@ -1,14 +1,76 @@
 import { isTimeInQuietHours, timesOverlap } from './dateUtils';
 import {
   CalendarDefinition,
+  CalendarMemberRole,
   CalendarState,
   EventRecord,
   MemberId,
   NotificationItem,
+  Person,
   RoleId,
 } from './types';
 
-export function isCalendarVisibleToRole(cal: CalendarDefinition, role: RoleId): boolean {
+export function getPerson(state: Pick<CalendarState, 'people'>, id: MemberId | 'visitor'): Person | undefined {
+  return state.people[id];
+}
+
+export function getMemberCalendarRole(
+  cal: CalendarDefinition,
+  role: RoleId
+): CalendarMemberRole | null {
+  if (role === 'visitor') {
+    return cal.visibleToVisitor && cal.visibility === 'public' ? 'guest' : null;
+  }
+  const memberId = role as MemberId;
+  if (cal.ownerId === memberId) return 'owner';
+  if (cal.memberRoles?.[memberId]) return cal.memberRoles[memberId];
+  if (cal.memberIds.includes(memberId)) return 'participant';
+  return null;
+}
+
+export function canEditCalendar(cal: CalendarDefinition, role: RoleId): boolean {
+  const r = getMemberCalendarRole(cal, role);
+  return r === 'owner' || r === 'administrator';
+}
+
+export function canDeleteOrTransferCalendar(cal: CalendarDefinition, role: RoleId): boolean {
+  return getMemberCalendarRole(cal, role) === 'owner';
+}
+
+export function canManageMembers(cal: CalendarDefinition, role: RoleId): boolean {
+  const r = getMemberCalendarRole(cal, role);
+  return r === 'owner' || r === 'administrator' || r === 'coordinator';
+}
+
+export function canEditEventsInCalendar(cal: CalendarDefinition, role: RoleId): boolean {
+  const r = getMemberCalendarRole(cal, role);
+  return r === 'owner' || r === 'administrator' || r === 'coordinator' || r === 'editor';
+}
+
+export function canLeaveCalendar(cal: CalendarDefinition, role: RoleId): boolean {
+  if (role === 'visitor') return false;
+  return cal.ownerId !== role && cal.memberIds.includes(role);
+}
+
+export function canEditEvent(
+  event: EventRecord,
+  role: RoleId,
+  calendars: CalendarDefinition[]
+): boolean {
+  if (role === 'visitor') return false;
+  if (event.organiserId === role) return true;
+  return event.calendarLinks.some((link) => {
+    const cal = calendars.find((c) => c.id === link.calendarId);
+    return cal ? canEditEventsInCalendar(cal, role) : false;
+  });
+}
+
+export function isCalendarVisibleToRole(
+  cal: CalendarDefinition,
+  role: RoleId,
+  includeArchived = false
+): boolean {
+  if (cal.isArchived && !includeArchived) return false;
   if (role === 'visitor') {
     return cal.visibleToVisitor && cal.visibility === 'public';
   }
@@ -18,8 +80,13 @@ export function isCalendarVisibleToRole(cal: CalendarDefinition, role: RoleId): 
   return cal.memberIds.includes(memberId);
 }
 
-export function getVisibleCalendars(state: CalendarState): CalendarDefinition[] {
-  return state.calendars.filter((cal) => isCalendarVisibleToRole(cal, state.currentRole));
+export function getVisibleCalendars(
+  state: CalendarState,
+  includeArchived = false
+): CalendarDefinition[] {
+  return state.calendars.filter((cal) =>
+    isCalendarVisibleToRole(cal, state.currentRole, includeArchived || state.showArchivedCalendars)
+  );
 }
 
 export function isEventVisibleToRole(
@@ -35,11 +102,11 @@ export function isEventVisibleToRole(
     return false;
   }
   if (event.isPublic) return true;
-  // Visible if any linked calendar is visible to the current role
+  // Visible if any linked non-archived (or owned archived) calendar is visible to the current role
   return event.calendarLinks.some((link) => {
     const cal = calendars.find((c) => c.id === link.calendarId);
     if (!cal) return false;
-    return isCalendarVisibleToRole(cal, role);
+    return isCalendarVisibleToRole(cal, role, true);
   });
 }
 
@@ -57,7 +124,6 @@ export function getVisibleEvents(
     .filter((evt) => isEventVisibleToRole(evt, state.currentRole, state.calendars))
     .filter((evt) => {
       if (!respectFilter) return true;
-      // If visitor, only show if linked calendar is public and checked
       return evt.calendarLinks.some((link) => visibleCalIds.has(link.calendarId));
     })
     .sort((a, b) => {
@@ -78,7 +144,7 @@ export function getVisibleLinksForEvent(
     }))
     .filter(
       (entry): entry is { link: EventRecord['calendarLinks'][number]; calendar: CalendarDefinition } =>
-        Boolean(entry.calendar && isCalendarVisibleToRole(entry.calendar, role))
+        Boolean(entry.calendar && isCalendarVisibleToRole(entry.calendar, role, true))
     );
 }
 
@@ -135,7 +201,6 @@ export function getNotificationsForRole(state: CalendarState): NotificationItem[
   const role = state.currentRole;
   return state.notifications.filter((n) => {
     if (!n.recipientIds.includes(role)) return false;
-    // Never leak non-public calendar events to visitor
     if (role === 'visitor') return false;
     if (n.eventId) {
       const evt = state.events.find((e) => e.id === n.eventId);

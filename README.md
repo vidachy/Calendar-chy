@@ -7,55 +7,53 @@ Simulated starting date: **Monday 11 January 2027** (`Europe/Vienna`, 24-hour ti
 ## Demo roles (UI simulation only)
 
 Use the role switcher bar below the header at any time:
-- **Alex Lindner** — member of Personal, Family, Garden Association, and Quiet Reading Circle
+- **Alex Lindner** — member of Personal, Family, Garden Association, Quiet Reading Circle, Neighbours with kids, Colleagues, and Friends
 - **Maya Lindner** — family member (Lindner household)
 - **Nora Brenner** — coordinator of Lindenhof Garden Association
 - **Samira Vogt (Visitor)** — public read-only view; never sees volunteer rosters, private calendars, personal conflicts, or internal notes
 
-## Recommended demo sequence
+## Features
 
-### 1. Family breakfast (single source of truth & private conflict)
-1. Start as **Alex** in Week view (desktop) or Agenda view (mobile).
-2. Open **Lindenhof Winter Breakfast** on **Sunday 17 January, 10:00–12:00** (or use **Open Family Breakfast** in the sidebar).
-3. Click **Add to Family calendar** (and optionally **Keep a private note in Personal**). Notice it remains **one single occurrence** with separate notes and audiences per calendar.
-4. Inside **Family coordination**, view **Going**, **Maybe**, **Cannot go**, and **No reply** separately. Use the quick family member switcher to reply, choose **Going together / Going separately** independently of RSVP, edit the private meeting spot, claim/release the **2 available ride seats** (overbooking is blocked), and claim or add bring items.
-5. Click **Simulate move to 11:00–13:00**. The linked event updates once everywhere, the **09:20** departure stays unchanged and is flagged for confirmation, **1 notice** is generated per affected member, and **only Alex** sees the private conflict with `Local aid advice chat` (11:30–12:30).
-6. Switch roles to **Maya**, **Nora**, or **Visitor** while the drawer is open to confirm private notes, conflicts, and restricted content stay hidden.
+### 1. Complete Calendar Management (`Manage calendars`)
+- Create unlimited demonstration calendars with custom name, description, visibility (`Private`, `Shared`, `Public`), symbol, colour preset, and sensitive marker.
+- Rename, edit, duplicate, archive/restore (with **Show archived** toggle), delete (in-page confirmation modal), transfer ownership, and leave shared calendars according to member permissions.
 
-### 2. Volunteer lunch (weekly series & role safety)
-1. Open **Community Wednesday Lunch** on **Wednesday 13 January, 12:00–13:30**.
-2. As **Alex**, confirm or decline your **Keys** assignment. Declining marks the role **Uncovered** and notifies the coordinator.
-3. Switch to **Nora** (coordinator). Fill the **Uncovered** role (for example with **Berta Schuster-Brandstätter** to check long-name layout).
-4. Click **Cancel this Wednesday only**. Notice **Wed 13 Jan** is marked cancelled while **Wed 20 Jan**, **Wed 27 Jan**, and later Wednesdays remain active.
-5. Switch to **Visitor**. Confirm the volunteer roster, member names, and internal notes are completely hidden.
+### 2. Complete Event Management (`Event details` & `Edit event`)
+- Create, edit, duplicate, cancel/restore individual dates, move events between calendars, and delete events with confirmation.
+- Edit or delete recurring events either **This occurrence only** or **Entire recurring series**.
+- Add role-private **My private note** entries and shared or private **Preparation tasks** checklists alongside the existing change history.
 
-### 3. Separate group calendars in one central app
-All life circles live side-by-side in **My calendar** with strict invite-only access so nothing leaks across groups:
-- **Neighbours with kids** (`Sat 16 Jan, 14:30–16:30`) — Alex, Maya, Henrik, and Berta (Tomasz pending). Hidden from Nora and Visitor.
-- **Colleagues** (`Thu 14 Jan, 12:30–13:30`) — Alex and Tomasz (Berta pending). Hidden from Maya, Nora, and Visitor.
-- **Friends** (`Tue 12 Jan, 18:30–20:30`) — Alex and Nora (Maya pending). Hidden from Visitor; Maya only sees it after accepting in **Sharing & access**.
+### 3. Flexible Invitations (`Sharing & access`)
+- Add new fictional members dynamically with **Name**, **Email** (`.demo.example`), and **@username**.
+- Search existing members and select multiple people at once to send simulated invitations.
+- Assign permission roles: **Owner**, **Administrator**, **Coordinator**, **Editor**, **Participant**, and **Read-only guest**.
+- Track all invitation statuses: **Pending**, **Accepted**, **Declined**, **Expired**, and **Revoked** — with resend, remove member, role change, leave, and revocation controls.
+- Inspect simulated **invite links** (copyable) and deterministic offline inline SVG **QR codes**. No actual messages, emails, or external requests are sent.
 
-### 4. Private calendars, invites, notices & multilingual RTL
-- Use **New private calendar** and **Sharing & access** to create another private calendar, invite a fictional member, accept pending invites, revoke access, or simulate a member leaving.
-- Open **Notices** to inspect unread state, mark items read, toggle **generic notification previews**, adjust reminder settings, and test **quiet hours** by changing the **Demo clock** (for example `23:30`). Urgent changes stay visible during quiet hours while routine reminders are held.
-- Switch live between **English** (`en`, LTR), **Deutsch** (`de`, LTR), **فارسی** (`fa`, RTL), **کوردی سۆرانی** (`ckb`, RTL), **Kurdî Kurmancî** (`kmr`, LTR), and **العربية** (`ar`, RTL) from the header language menu. Direction updates automatically and all calendar state is preserved; the **RTL / LTR** button lets you manually override direction for testing.
-- Click **Reset demo** to return to the initial sample data.
+### 4. Scenario Management (`Try a scenario` & `Manage scenarios`)
+- Clearly separated from personal calendars with a dedicated banner and data model (`DemoScenario`).
+- Create new scenarios, edit/rename, duplicate, delete with confirmation, restore original built-in scenarios, and **save the current calendar arrangement as a scenario snapshot**.
 
-### Adding more languages later
-1. Add the new ISO language code to `Language` in `src/calendar/types.ts`.
-2. Add an entry (`code`, `nativeName`, `shortCode`, `dir`, `script`, `intlLocale`) to `LANGUAGE_REGISTRY` in `src/calendar/i18n.ts`.
-3. Add weekday/month arrays in `src/calendar/dateUtils.ts` and a partial translation dictionary in `src/calendar/locales/extra.ts` (any omitted key falls back to English automatically).
+### 5. Preserved Demos & Multilingual RTL
+- **Family breakfast** (`Sun 17 Jan`, single linked occurrence across calendars, Going/Maybe/Cannot/No reply, Together/Separately, 09:20 departure, 2 ride seats w/ overbooking block, bring items, simulate move to `11:00–13:00` w/ owner-only private conflict).
+- **Volunteer lunch** (`Wed 13 Jan` weekly series, Keys/Kitchen/Collection/Backup, coordinator fill, single-date cancel, hidden from Visitor).
+- **6 languages** with automatic RTL/LTR switching and manual RTL/LTR toggle: **English** (`en`), **Deutsch** (`de`), **فارسی** (`fa`, RTL), **کوردی سۆرانی** (`ckb`, RTL), **Kurdî Kurmancî** (`kmr`), and **العربية** (`ar`, RTL).
 
-## Limitations
+## Changed files in this update
+
+- Data models & logic: `src/calendar/types.ts`, `src/calendar/qr.tsx`, `src/calendar/scenarios.ts`, `src/calendar/selectors.ts`, `src/calendar/seed.ts`, `src/calendar/reducer.ts`, `src/calendar/i18n.ts`, `src/calendar/locales/extra.ts`
+- Components: `src/components/ConfirmDialog.tsx`, `src/components/CalendarManagerModal.tsx`, `src/components/EventEditorModal.tsx`, `src/components/InvitationsModal.tsx`, `src/components/ScenarioManagerModal.tsx`, `src/components/CreateModals.tsx`, `src/components/Sidebar.tsx`, `src/components/EventDrawer.tsx`, `src/App.tsx`
+- Documentation: `README.md`
+
+## Known limitations
 
 - All data lives in browser memory and resets when the page reloads or **Reset demo** is clicked.
-- Role switching is UI simulation only, not real authentication or server-side access control.
-- Actual venue bookings, table reservations, push notifications, emails, and calendar sync are outside scope.
-- Essential invitations, responses, and cancellations remain open to all; optional professional scheduling is noted only as a future idea with no paywall.
+- Role switching, invitations, invite links, and inline SVG QR codes are **local UI simulations only** — no real emails, push notifications, authentication, or scannable live invite servers exist.
+- Newly entered user-typed titles/descriptions (for custom calendars, events, or scenarios) are stored verbatim rather than machine-translated across the 6 languages.
+- Downloading a binary `.zip` directly inside chat is not supported here; use the **GitHub** export action in AI Studio (**Code → Download ZIP**) to download the full source archive.
+- Interactive visual testing in a live headless browser viewport (`360px` / `1280px`) is outside the available command set here, so please visually spot-check mobile, desktop, and RTL layouts in the preview pane.
 
 ## Checks performed
 
 - Verified TypeScript type checking (`npm run lint` / `tsc --noEmit`) and production Vite build (`npm run build`).
-- Confirmed zero external URLs, remote fonts, image CDNs, analytics, or network calls exist in app source files.
-- Verified layout responsiveness structure for narrow mobile (`360px`, Agenda default, horizontal date strip, bottom sheet, sticky Add button with `pb-32` bottom clearance) and desktop (`1280px+`, slim sidebar, 24h week grid with time rail, docked event drawer).
-- Note: Interactive visual testing in a live headless browser viewport is outside the available command set here, so please visually spot-check `360px` and `1280px` plus the **RTL** toggle in the preview pane.
+- Confirmed zero external URLs, remote fonts, image CDNs, `window.alert`/`window.confirm`/`window.open`, `fetch()`, or `localStorage` calls exist in app source files.
